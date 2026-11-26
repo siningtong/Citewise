@@ -36,11 +36,11 @@ def health():
 
 
 @app.post("/ask", response_model=AskResponse)
-def ask(request: AskRequest):
+async def ask(request: AskRequest):
     # Users get a short, generic message; the real cause goes to the server log.
     # Order matters: subclasses (e.g. APITimeoutError) must come before their parents.
     try:
-        answer = generate_answer(question=request.question)
+        answer = await generate_answer(question=request.question)
     except (openai.AuthenticationError, openai.PermissionDeniedError):
         logger.exception("OpenAI rejected our credentials")
         raise HTTPException(

@@ -1,7 +1,7 @@
 import logging
 import time
 
-from openai import OpenAI
+from openai import AsyncOpenAI
 
 from app.config import settings
 
@@ -14,16 +14,16 @@ SYSTEM_PROMPT = (
 
 # Created once and shared by every request.
 # The SDK default read timeout is 10 minutes; a user won't wait that long.
-client = OpenAI(
+client = AsyncOpenAI(
     api_key=settings.openai_api_key.get_secret_value(),
     base_url=settings.openai_base_url,
     timeout=30.0,
 )
 
 
-def generate_answer(question: str) -> str:
+async def generate_answer(question: str) -> str:
     start = time.perf_counter()
-    response = client.responses.create(
+    response = await client.responses.create(
         model=settings.openai_model,
         instructions=SYSTEM_PROMPT,
         input=question,
