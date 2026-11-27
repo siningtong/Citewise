@@ -1,5 +1,6 @@
 import logging
 import time
+from collections.abc import AsyncIterator
 
 from openai import AsyncOpenAI
 
@@ -46,3 +47,23 @@ async def generate_answer(question: str) -> str:
         )
 
     return response.output_text
+
+
+class StreamFailedError(Exception):
+    """OpenAI reported a failure inside the stream instead of an HTTP error."""
+
+
+async def stream_answer(question: str) -> AsyncIterator[str]:
+    stream = await client.responses.create(
+        model=settings.openai_model,
+        instructions=SYSTEM_PROMPT,
+        input=question,
+        reasoning={"effort": settings.openai_reasoning_effort},
+        stream=True,
+    )
+    async for event in stream:
+        if event.type == "response.output_text.delta":
+            yield event.delta
+        elif event.type in ("error", "response.failed"):
+            # Without this, a failed stream would just end and look complete.
+            raise StreamFailedError(event.type)

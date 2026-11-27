@@ -1,10 +1,12 @@
+import json
 import logging
 
 import openai
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 
-from app.llm import generate_answer
+from app.llm import StreamFailedError, generate_answer, stream_answer
 from app.schemas import AskRequest, AskResponse
 
 # Show INFO logs from our own modules (e.g. OpenAI usage in app.llm).
@@ -73,3 +75,24 @@ async def ask(request: AskRequest):
         )
 
     return AskResponse(answer=answer)
+
+
+async def events(question: str):
+    # One JSON object per line (NDJSON), so the frontend can split on "\n".
+    # The 200 status is already sent before OpenAI is called, so errors
+    # can't become HTTP status codes here. Send them as an "error" line instead.
+    try:
+        async for text in stream_answer(question):
+            yield json.dumps({"type": "delta", "text": text}) + "\n"
+    except (openai.APIError, StreamFailedError):
+        logger.exception("OpenAI streaming request failed")
+        message = "The AI service returned an error. Please try again."
+        yield json.dumps({"type": "error", "message": message}) + "\n"
+        return  # The answer is incomplete, so don't send "done".
+    yield json.dumps({"type": "done"}) + "\n"
+
+
+@app.post("/ask/stream")
+async def ask_stream(request: AskRequest):
+    return StreamingResponse(events(request.question),
+                             media_type="application/x-ndjson")
