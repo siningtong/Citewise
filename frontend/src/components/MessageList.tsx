@@ -20,7 +20,8 @@ function MessageList() {
               {message.status === 'pending' && (
                 <p className="animate-pulse text-muted-foreground">Thinking...</p>
               )}
-              {message.status === 'done' && (
+              {/* Shown while streaming, when done, and before an error mid-answer. */}
+              {message.answer && (
                 <p className="whitespace-pre-wrap">{message.answer}</p>
               )}
               {message.status === 'error' && (
